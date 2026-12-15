@@ -27,7 +27,19 @@ jobs:
       with:
         repo_name: credential-helper
     - name: Run buildifier
-      run: bazelisk run //util:buildifier.check
+      shell: bash
+      env:
+        BUILDBUDDY_API_KEY: ${{ ((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')) && secrets.BUILDBUDDY_API_KEY || '' }}
+      run: |
+        cache_flags=()
+        if [[ -n "${BUILDBUDDY_API_KEY}" ]]; then
+          cache_flags+=(
+            --config=buildbuddy
+            "--remote_header=x-buildbuddy-api-key=${BUILDBUDDY_API_KEY}"
+            --remote_upload_local_results
+          )
+        fi
+        bazelisk run "${cache_flags[@]}" //util:buildifier.check
     - name: Ensure update deleted packages works
       run: bazelisk run @rules_bazel_integration_test//tools:update_deleted_packages
 
@@ -47,7 +59,20 @@ jobs:
         disk-cache: ${{ github.workflow }}
         repository-cache: true
     - name: Execute Tests
-      run: bazelisk test //...
+      shell: bash
+      env:
+        # we never pass the buildbuddy API key to fork PRs or Dependabot-triggered PRs
+        BUILDBUDDY_API_KEY: ${{ ((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')) && secrets.BUILDBUDDY_API_KEY || '' }}
+      run: |
+        cache_flags=()
+        if [[ -n "${BUILDBUDDY_API_KEY}" ]]; then
+          cache_flags+=(
+            --config=buildbuddy
+            "--remote_header=x-buildbuddy-api-key=${BUILDBUDDY_API_KEY}"
+            --remote_upload_local_results
+          )
+        fi
+        bazelisk test "${cache_flags[@]}" //...
   integration_test_matrix:
     # Run only when GitHub Actions secrets should be available: not for
     # Dependabot-triggered runs and not for PRs from forks.
@@ -96,8 +121,9 @@ jobs:
         private-key: ${{ secrets.TWEAG_CREDENTIALS_HELPER_CI_APP_KEY }}
         repositories: credential-helper-private
     - name: Execute Integration Tests
-      run: bazelisk test "//examples:integration_tests"
+      shell: bash
       env:
+        BUILDBUDDY_API_KEY: ${{ ((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')) && secrets.BUILDBUDDY_API_KEY || '' }}
         GH_TOKEN: ${{ steps.app-token.outputs.token }}
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -105,6 +131,16 @@ jobs:
         AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
         AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
         AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      run: |
+        cache_flags=()
+        if [[ -n "${BUILDBUDDY_API_KEY}" ]]; then
+          cache_flags+=(
+            --config=buildbuddy
+            "--remote_header=x-buildbuddy-api-key=${BUILDBUDDY_API_KEY}"
+            --remote_upload_local_results
+          )
+        fi
+        bazelisk test "${cache_flags[@]}" "//examples:integration_tests"
 
   all_ci_tests:
     name: Required CI
