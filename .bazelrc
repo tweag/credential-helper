@@ -8,6 +8,15 @@ query --deleted_packages=examples/customized,examples/customized/helper/authenti
 test --test_output=errors
 build --@rules_go//go/config:pure
 
+# to opt-in for BuildBuddy cache and Build Event Service uploads
+build:buildbuddy --remote_cache=grpcs://remote.buildbuddy.io
+build:buildbuddy --bes_backend=grpcs://remote.buildbuddy.io
+build:buildbuddy --bes_results_url=https://app.buildbuddy.io/invocation/
+build:buildbuddy --remote_build_event_upload=minimal
+build:buildbuddy --remote_cache_compression
+build:buildbuddy --remote_timeout=3600
+build:buildbuddy --noremote_upload_local_results
+
 # to make Bazel integration tests work on Windows
 common --enable_runfiles
 startup --windows_enable_symlinks
